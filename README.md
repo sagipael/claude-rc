@@ -22,8 +22,8 @@ on your **local network** - e.g. a Home Assistant MCP - without exposing anythin
 | File | Purpose |
 |------|---------|
 | `Dockerfile` | Node image with Claude Code installed; `HOME=/data` |
-| `entrypoint.sh` | Validates env, pre-approves the MCP server, pre-trusts `/workspace`, starts the server |
-| `docker-compose.yaml` | Service definition (image, env vars, volume, MCP host mapping) |
+| `entrypoint.sh` | Validates env, pre-approves the MCP server, pre-trusts `/workspace`, maps the MCP hostname if needed, starts the server |
+| `docker-compose.example.yaml` | Example service definition - copy to `docker-compose.yaml` (not committed) |
 | `.github/workflows/main.yml` | Builds the image and pushes it to `ghcr.io` on every push to `main` |
 | `workspace/.mcp.json` | MCP server definition, URL taken from `${HA_MCP_URL}` |
 | `workspace/CLAUDE.md` | Rules for every session (which MCP to use, language, etc.) |
@@ -35,26 +35,33 @@ on your **local network** - e.g. a Home Assistant MCP - without exposing anythin
 ### 1. Clone and configure
 
 ```bash
-git clone git@github.com:<your-user>/claude-rc.git /opt/claude-rc
-cd /opt/claude-rc
+git clone git@github.com:<your-user>/claude-rc.git /opt/docker/claude
+cd /opt/docker/claude
+cp docker-compose.example.yaml docker-compose.yaml
 cp .env.example .env
 chmod 600 .env
-# edit .env: set HA_MCP_URL, MCP_HOST (and optionally RC_NAME)
+# edit .env: set HA_MCP_URL
+# edit docker-compose.yaml if needed (e.g. RC_NAME, or switch to a local build)
 ```
 
-`MCP_HOST` is mapped to the Docker host inside the container (`extra_hosts`), for an
-MCP server that runs on the same machine. If it runs elsewhere, use an IP in
-`HA_MCP_URL` and remove the `extra_hosts` entry.
+`.env` holds only `HA_MCP_URL`. Everything else (image, session name) lives in
+`docker-compose.yaml`.
+
+**MCP hostname resolution:** the entrypoint takes the hostname from `HA_MCP_URL`.
+If it can't be resolved inside the container (e.g. a local name like `myhost.lan` that
+only the host knows), it is mapped to the Docker host via `host.docker.internal`.
+If the MCP server runs on another machine, use a resolvable name or an IP in
+`HA_MCP_URL`.
 
 ### 2. Get the image and log in (one time)
 
-Use the prebuilt image from GitHub Container Registry (set `CLAUDE_RC_IMAGE` in `.env`):
+Pull the prebuilt image from GitHub Container Registry:
 
 ```bash
 docker compose pull
 ```
 
-Or build it locally instead:
+Or build it locally: uncomment `build: .` in `docker-compose.yaml`, then:
 
 ```bash
 docker compose build
@@ -94,15 +101,15 @@ need no interaction.
 
 ### 5. Connect from your phone
 
-Open the Claude app -> **Code** -> pick the session named after `RC_NAME`
+Open the Claude app -> **Code** -> pick the session named after `RC_NAME` (default `HA-Home`)
 (computer icon, green dot). Make sure the app is signed in to the **same account
 and organization** as the container.
 
 ## Operations
 
 ```bash
-docker logs -f claude-rc                 # status / activity
-docker compose restart                   # restart server (sessions resume)
+docker logs -f claude-rc                      # status / activity
+docker compose restart                        # restart server (sessions resume)
 docker compose pull && docker compose up -d   # update to the latest prebuilt image
 docker compose up -d --build                  # local build: apply changes to workspace/ or Dockerfile
 docker compose build --no-cache               # local build: update Claude Code to the latest version

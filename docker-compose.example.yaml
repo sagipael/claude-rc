@@ -1,0 +1,25 @@
+# Example compose file - copy to docker-compose.yaml and adjust:
+#   cp docker-compose.example.yaml docker-compose.yaml
+services:
+  claude-rc:
+    image: ghcr.io/sagipael/claude-rc:latest
+    # To build locally instead of pulling, uncomment:
+    # build: .
+    container_name: claude-rc
+    restart: unless-stopped
+    # A TTY is required for the one-time "Enable Remote Control?" prompt
+    tty: true
+    stdin_open: true
+    environment:
+      # MCP endpoint URL (may contain a secret path) - value comes from .env
+      HA_MCP_URL: ${HA_MCP_URL:?HA_MCP_URL must be set in .env}
+      # Session name shown in the Claude app session list
+      RC_NAME: HA-Home
+    extra_hosts:
+      # Lets the entrypoint map the MCP hostname to the Docker host
+      # when that hostname cannot be resolved inside the container
+      - "host.docker.internal:host-gateway"
+    volumes:
+      # Login credentials, trust decisions and session state
+      - ./data:/data
+    # No ports needed: Remote Control uses outbound HTTPS only

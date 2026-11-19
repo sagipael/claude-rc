@@ -32,6 +32,19 @@ cfg.projects['/workspace'] = { ...(cfg.projects['/workspace'] || {}), hasTrustDi
 fs.writeFileSync(cfgFile, JSON.stringify(cfg, null, 2) + '\n', { mode: 0o600 });
 JS
 
+# If the MCP hostname (taken from HA_MCP_URL) can't be resolved inside the
+# container, map it to the Docker host (host.docker.internal, see compose).
+MCP_HOST=$(node -e 'console.log(new URL(process.env.HA_MCP_URL).hostname)')
+if ! getent hosts "$MCP_HOST" >/dev/null 2>&1; then
+  HOST_IP=$(getent hosts host.docker.internal | awk '{print $1; exit}')
+  if [ -n "$HOST_IP" ]; then
+    echo "$HOST_IP $MCP_HOST" >> /etc/hosts
+    echo "Mapped $MCP_HOST -> $HOST_IP (Docker host)"
+  else
+    echo "WARNING: cannot resolve $MCP_HOST and host.docker.internal is not set" >&2
+  fi
+fi
+
 cd /workspace
 
 # Server mode: waits for connections from the Claude app / claude.ai/code

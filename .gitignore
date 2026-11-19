@@ -6,6 +6,8 @@
 # Claude login, credentials and session state (mounted volume)
 data/
 
+# Local compose file (copy of docker-compose.example.yaml)
+docker-compose.yaml
 
 # Misc
 *.log
