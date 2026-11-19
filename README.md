@@ -23,7 +23,8 @@ on your **local network** - e.g. a Home Assistant MCP - without exposing anythin
 |------|---------|
 | `Dockerfile` | Node image with Claude Code installed; `HOME=/data` |
 | `entrypoint.sh` | Validates env, pre-approves the MCP server, pre-trusts `/workspace`, starts the server |
-| `docker-compose.yaml` | Service definition (env vars, volume, MCP host mapping) |
+| `docker-compose.yaml` | Service definition (image, env vars, volume, MCP host mapping) |
+| `.github/workflows/main.yml` | Builds the image and pushes it to `ghcr.io` on every push to `main` |
 | `workspace/.mcp.json` | MCP server definition, URL taken from `${HA_MCP_URL}` |
 | `workspace/CLAUDE.md` | Rules for every session (which MCP to use, language, etc.) |
 | `.env.example` | Template for `.env` (secrets - never committed) |
@@ -45,10 +46,23 @@ chmod 600 .env
 MCP server that runs on the same machine. If it runs elsewhere, use an IP in
 `HA_MCP_URL` and remove the `extra_hosts` entry.
 
-### 2. Build and log in (one time)
+### 2. Get the image and log in (one time)
+
+Use the prebuilt image from GitHub Container Registry (set `CLAUDE_RC_IMAGE` in `.env`):
+
+```bash
+docker compose pull
+```
+
+Or build it locally instead:
 
 ```bash
 docker compose build
+```
+
+Then sign in:
+
+```bash
 docker compose run --rm --entrypoint claude claude-rc auth login
 ```
 
@@ -89,8 +103,9 @@ and organization** as the container.
 ```bash
 docker logs -f claude-rc                 # status / activity
 docker compose restart                   # restart server (sessions resume)
-docker compose up -d --build             # apply changes to workspace/ or Dockerfile
-docker compose build --no-cache          # update Claude Code to the latest version
+docker compose pull && docker compose up -d   # update to the latest prebuilt image
+docker compose up -d --build                  # local build: apply changes to workspace/ or Dockerfile
+docker compose build --no-cache               # local build: update Claude Code to the latest version
 ```
 
 ## Security notes

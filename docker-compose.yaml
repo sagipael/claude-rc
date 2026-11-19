@@ -1,7 +1,9 @@
 services:
   claude-rc:
+    # Prebuilt image from the registry (see .env.example).
+    # `build` is kept so the image can also be built locally.
+    image: ${CLAUDE_RC_IMAGE:-claude-rc:latest}
     build: .
-    image: claude-rc:latest
     container_name: claude-rc
     restart: unless-stopped
     # A TTY is required for the one-time interactive prompts (trust / enable)
