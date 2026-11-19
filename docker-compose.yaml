@@ -1,0 +1,21 @@
+services:
+  claude-rc:
+    build: .
+    image: claude-rc:latest
+    container_name: claude-rc
+    restart: unless-stopped
+    # A TTY is required for the one-time interactive prompts (trust / enable)
+    tty: true
+    stdin_open: true
+    environment:
+      # Home Assistant MCP endpoint (secret path) - value comes from .env
+      HA_MCP_URL: ${HA_MCP_URL:?HA_MCP_URL must be set in .env}
+      # Session name shown in the Claude app session list
+      RC_NAME: ${RC_NAME:-HA-Home}
+    extra_hosts:
+      # Resolve the MCP hostname to the Docker host (MCP runs on the host network)
+      - "${MCP_HOST:-homeassistant.local}:host-gateway"
+    volumes:
+      # Login credentials, trust decisions and session state
+      - ./data:/data
+    # No ports needed: Remote Control uses outbound HTTPS only

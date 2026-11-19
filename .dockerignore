@@ -1,0 +1,7 @@
+# Keep secrets and state out of the build context / image
+.env
+.env.*
+data/
+.git/
+.gitignore
+*.log

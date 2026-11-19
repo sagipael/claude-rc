@@ -1,0 +1,102 @@
+# claude-rc
+
+Run [Claude Code Remote Control](https://code.claude.com/docs/en/remote-control) in a Docker container,
+so the Claude mobile app (or claude.ai/code) can drive a session that uses MCP servers
+on your **local network** - e.g. a Home Assistant MCP - without exposing anything to the internet.
+
+## How it works
+
+- The container runs `claude remote-control` (server mode).
+- It makes **outbound HTTPS only** to the Anthropic API - no inbound ports, no port forwarding.
+- The phone app is just a window into the session; tools and MCP calls execute inside the container,
+  inside your LAN.
+
+## Requirements
+
+- Docker + Docker Compose
+- A claude.ai **Pro / Max / Team / Enterprise** subscription (API keys are not supported)
+- An HTTP MCP endpoint reachable from the Docker host (e.g. `ha-mcp` on `http://homeassistant.local:9584/private_...`)
+
+## Files
+
+| File | Purpose |
+|------|---------|
+| `Dockerfile` | Node image with Claude Code installed; `HOME=/data` |
+| `entrypoint.sh` | Validates env, pre-approves the MCP server, pre-trusts `/workspace`, starts the server |
+| `docker-compose.yaml` | Service definition (env vars, volume, MCP host mapping) |
+| `workspace/.mcp.json` | MCP server definition, URL taken from `${HA_MCP_URL}` |
+| `workspace/CLAUDE.md` | Rules for every session (which MCP to use, language, etc.) |
+| `.env.example` | Template for `.env` (secrets - never committed) |
+| `data/` | Login credentials and session state (volume - never committed) |
+
+## Setup
+
+### 1. Clone and configure
+
+```bash
+git clone git@github.com:<your-user>/claude-rc.git /opt/claude-rc
+cd /opt/claude-rc
+cp .env.example .env
+chmod 600 .env
+# edit .env: set HA_MCP_URL, MCP_HOST (and optionally RC_NAME)
+```
+
+`MCP_HOST` is mapped to the Docker host inside the container (`extra_hosts`), for an
+MCP server that runs on the same machine. If it runs elsewhere, use an IP in
+`HA_MCP_URL` and remove the `extra_hosts` entry.
+
+### 2. Build and log in (one time)
+
+```bash
+docker compose build
+docker compose run --rm --entrypoint claude claude-rc auth login
+```
+
+Open the printed URL, sign in with your claude.ai account and paste the code back.
+Credentials are stored in `./data`.
+
+> Do not use `claude setup-token` / `CLAUDE_CODE_OAUTH_TOKEN` - those tokens cannot
+> establish Remote Control sessions.
+
+### 3. Verify the MCP connection
+
+```bash
+docker compose run --rm -T --entrypoint sh claude-rc \
+  -c "sed '/^exec claude/d' /entrypoint.sh | sh && claude mcp list"
+```
+
+Expected: `home-assistant: ${HA_MCP_URL} (HTTP) - ✔ Connected`
+
+### 4. Start and accept the one-time prompt
+
+```bash
+docker compose up -d
+docker attach claude-rc
+```
+
+Answer `y` to **Enable Remote Control?**, then detach with **Ctrl-P, Ctrl-Q**
+(not Ctrl-C - that stops the server). The answer is saved in `./data`, so restarts
+need no interaction.
+
+### 5. Connect from your phone
+
+Open the Claude app -> **Code** -> pick the session named after `RC_NAME`
+(computer icon, green dot). Make sure the app is signed in to the **same account
+and organization** as the container.
+
+## Operations
+
+```bash
+docker logs -f claude-rc                 # status / activity
+docker compose restart                   # restart server (sessions resume)
+docker compose up -d --build             # apply changes to workspace/ or Dockerfile
+docker compose build --no-cache          # update Claude Code to the latest version
+```
+
+## Security notes
+
+- Anyone signed in to your Claude account can control what the MCP can do.
+  Consider enabling **Require trusted devices** in your claude.ai account settings.
+- `HA_MCP_URL` contains a secret path - keep it only in `.env`.
+- Session transcripts are stored by Anthropic (as with any Claude Code session);
+  execution stays local.

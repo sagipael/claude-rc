@@ -1,0 +1,12 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Claude login, credentials and session state (mounted volume)
+data/
+
+
+# Misc
+*.log
+.DS_Store
